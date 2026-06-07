@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第一关 - 碳酸钙与盐酸反应</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { width: 100vw; height: 100vh; overflow: hidden; background: #2c3e50; }
+    #game-container { width: 2000px; height: 750px; position: relative; contain: layout size; }
+    #game-container::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background-image: repeating-linear-gradient(0deg, transparent 0 50px, rgba(100,150,200,0.05) 50px 51px),
+                        repeating-linear-gradient(90deg, transparent 0 50px, rgba(100,150,200,0.05) 50px 51px);
+    }
+    .lab-equipment { position: absolute; pointer-events: none; opacity: 0.3; border: 2px solid rgba(100,150,200,0.4); }
+    .beaker { width: 60px; height: 80px; border-radius: 0 0 8px 8px; background: rgba(100,150,200,0.1); }
+    .flask { width: 50px; height: 90px; border-radius: 0 0 50% 50%; background: rgba(120,180,220,0.1); }
+    
+    #status-bar {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 20px; background: rgba(255,255,255,0.8);
+      padding: 10px 20px; border-radius: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      z-index: 100; font-family: 'Arial', sans-serif; font-weight: bold;
+    }
+    .status-item { padding: 5px 15px; border-radius: 15px; color: #888; transition: all 0.3s; }
+    .status-item.active { color: #fff; transform: scale(1.1); }
+    .state-caco3.active { background: #8d8d8d; }
+    .state-h2o.active { background: #3498db; }
+    .state-co2.active { background: #ffffff; color: #333; animation: pulse 1s infinite alternate; }
+    .state-cu.active { background: #c74b4b; }
+    @keyframes pulse { from { opacity: 0.8; } to { opacity: 1; } }
+
+    #status-hint {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.6); padding: 5px 15px; border-radius: 10px;
+      font-size: 12px; color: #e67e22; z-index: 100; pointer-events: none;
+      border: 1px solid rgba(230, 126, 34, 0.3);
+    }
+
+    #ball { 
+      position: absolute; width: 30px; height: 30px; border-radius: 50%; 
+      background: #000; will-change: transform;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.3); transition: background 0.3s;
+    }
+    #ball::after {
+      content: ''; position: absolute; inset: 4px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, var(--ball-color1, #444), var(--ball-color2, #000));
+    }
+    
+    /* 第一关平台：有缺口（HCl坑和过饱和碳酸溶液池） */
+    #platform { 
+      position: absolute; bottom: 0; left: 0; width: 100%; height: 40px; 
+      background: #bdbdbd; border-top: 2px solid #9e9e9e; 
+      -webkit-mask-image: linear-gradient(to right, 
+        black 400px, 
+        transparent 400px 700px, 
+        black 700px 800px, 
+        transparent 800px 950px, 
+        black 950px);
+      mask-image: linear-gradient(to right, 
+        black 400px, 
+        transparent 400px 700px, 
+        black 700px 800px, 
+        transparent 800px 950px, 
+        black 950px);
+    }
+    
+    /* 第一关高平台 */
+    #high-platform {
+      position: absolute; bottom: 0; left: 1333px; width: 667px; height: 150px;
+      background: #9e9e9e; border-top: 4px solid #757575;
+      box-shadow: -5px 0 10px rgba(0,0,0,0.2);
+      -webkit-mask-image: linear-gradient(to right,
+        black 100px,
+        transparent 100px 200px,
+        black 200px);
+      mask-image: linear-gradient(to right,
+        black 100px,
+        transparent 100px 200px,
+        black 200px);
+    }
+    
+    /* 第一关盐酸池：白色 */
+    #water { 
+      position: absolute; bottom: 0; left: 800px; width: 150px; height: 40px; 
+      background: rgba(255, 255, 255, 0.6); border-top: 1px solid rgba(255, 255, 255, 0.8); 
+    }
+    
+    /* 第一关氢氧化钠池：白色，和稀盐酸一致 */
+    #naoh-pool {
+      position: absolute; bottom: 0; left: 1433px; width: 100px; height: 150px;
+      background: rgba(255, 255, 255, 0.6);
+    }
+    #carbonate-pool {
+      position: absolute; bottom: 0; left: 400px; width: 300px; height: 40px;
+      background: rgba(255, 255, 255, 0.6); border-top: 1px solid rgba(255, 255, 255, 0.8);
+    }
+    
+    /* 白烟效果（盐酸挥发） */
+    .smoke-container {
+      position: absolute; bottom: 40px; left: 800px; width: 150px; height: 100px;
+      pointer-events: none; overflow: hidden;
+    }
+    .smoke {
+      position: absolute; bottom: 0;
+      width: 20px; height: 20px;
+      background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.1) 50%, transparent 70%);
+      border-radius: 50%;
+      animation: smoke-rise 4s ease-out infinite;
+    }
+    @keyframes smoke-rise {
+      0% { transform: translateY(0) scale(1); opacity: 0.6; }
+      100% { transform: translateY(-80px) scale(2); opacity: 0; }
+    }
+    
+    /* 气泡效果（反应时产生） */
+    .bubble-container {
+      position: absolute; bottom: 0; left: 800px; width: 150px; height: 40px;
+      pointer-events: none; overflow: hidden; display: none;
+    }
+    .bubble-container.active { display: block; }
+    .bubble {
+      position: absolute; bottom: 0;
+      width: 8px; height: 8px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), rgba(230,126,34,0.4));
+      border-radius: 50%;
+      animation: bubble-rise 1.5s ease-out forwards;
+    }
+    @keyframes bubble-rise {
+      0% { transform: translateY(0); opacity: 1; }
+      100% { transform: translateY(-40px); opacity: 0; }
+    }
+    
+    /* CO₂状态隐藏 */
+    #ui-co2 { display: none; }
+    #ui-co2.unlocked { display: block; }
+    
+    /* CO₂状态提示 */
+    #co2-hint {
+      position: fixed; top: 75px; left: 50%; transform: translateX(-50%);
+      background: rgba(230, 126, 34, 0.9); color: #fff;
+      padding: 8px 20px; border-radius: 15px; font-size: 14px;
+      z-index: 100; pointer-events: none;
+      animation: hint-fade 3s ease-out forwards;
+    }
+    @keyframes hint-fade {
+      0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      70% { opacity: 1; }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+    }
+    
+    /* 游戏开始控制提示 */
+    #control-hint {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.8); color: #fff;
+      padding: 20px 40px; border-radius: 15px; font-size: 16px;
+      z-index: 200; pointer-events: none; text-align: center;
+      animation: control-hint-fade 3s ease-out forwards;
+      line-height: 1.8;
+    }
+    @keyframes control-hint-fade {
+      0% { opacity: 1; }
+      70% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    
+    /* 游戏小提醒 */
+    #game-tip {
+      position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+      background: rgba(231, 76, 60, 0.9); color: #fff;
+      padding: 15px 25px; border-radius: 10px; font-size: 14px;
+      z-index: 200; pointer-events: none; text-align: center;
+      animation: control-hint-fade 3s ease-out forwards;
+    }
+    
+    .floating-label {
+      position: absolute; padding: 5px 15px; background: rgba(255,255,255,0.3);
+      border-radius: 10px; font-size: 14px; color: #555; pointer-events: none;
+      white-space: nowrap; transform: translateX(-50%); animation: float 3s infinite ease-in-out;
+    }
+    @keyframes float {
+      0%, 100% { transform: translate(-50%, 0); }
+      50% { transform: translate(-50%, -10px); }
+    }
+    
+    /* 第一关终点：右下方高平台上 */
+    #endpoint {
+      position: absolute; bottom: 150px; left: 1950px; width: 10px; height: 100px;
+      background: linear-gradient(to top, #ffeb3b, #f44336);
+      box-shadow: 0 0 20px #ffeb3b; animation: glow 1.5s infinite alternate;
+    }
+    @keyframes glow { from { opacity: 0.6; } to { opacity: 1; } }
+
+    #victory-modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 1000; color: #fff; font-family: 'Microsoft YaHei', sans-serif;
+    }
+    #failure-modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 1000; color: #fff; font-family: 'Microsoft YaHei', sans-serif;
+    }
+    .modal-content {
+      background: #fff; color: #333; padding: 40px; border-radius: 20px;
+      text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .modal-content h2 { margin-bottom: 20px; color: #2ecc71; }
+    .modal-buttons { display: flex; gap: 20px; margin-top: 30px; justify-content: center; }
+    .modal-buttons button {
+      padding: 12px 30px; border: none; border-radius: 10px; cursor: pointer;
+      font-weight: bold; transition: all 0.2s;
+    }
+    .btn-next { background: #2ecc71; color: white; }
+    .btn-retry { background: #3498db; color: white; }
+    .btn-back { background: #e74c3c; color: white; }
+    .modal-buttons button:hover { opacity: 0.9; transform: translateY(-2px); }
+
+    .hint { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: #888; font: 12px Arial; text-align: center; }
+  </style>
+</head>
+<body>
+  <!-- 背景音乐 -->
+  <audio id="bgm" src="yiyue/yy.mp3" loop></audio>
+  
+  <!-- 音乐控制按钮 -->
+  <button id="music-toggle" style="position:fixed;top:10px;right:10px;z-index:1000;padding:8px 12px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.3);border-radius:5px;color:#fff;cursor:pointer;font-size:12px;">🔊 音乐</button>
+  
+  <div id="status-bar">
+    <div id="ui-caco3" class="status-item state-caco3 active">CaCO<sub>3</sub></div>
+    <div id="ui-h2o" class="status-item state-h2o">H<sub>2</sub>O</div>
+    <div id="ui-co2" class="status-item state-co2">CO<sub>2</sub></div>
+    <div id="ui-cu" class="status-item state-cu">Cu</div>
+  </div>
+
+  <!-- 游戏开始控制提示 -->
+  <div id="control-hint">
+    <strong>游戏控制</strong><br>
+    W - 跳跃<br>
+    A - 向左移动<br>
+    D - 向右移动<br>
+    数字键 1, 2, 3... - 切换状态
+  </div>
+
+  <!-- 游戏小提醒 -->
+  <div id="game-tip">
+    💧 水状态下接触到溶液会迅速与液体融合，难以分离！
+  </div>
+
+  <div id="game-container">
+    <div id="ball"></div>
+    <div class="hint">数字键 1: CaCO<sub>3</sub> | 2: H<sub>2</sub>O | 3: Cu<br>WASD 移动 | CaCO<sub>3</sub> 遇盐酸 (HCl) 反应生成 CO<sub>2</sub></div>
+    <div class="lab-equipment beaker" style="bottom:50px;left:30px"></div>
+    <div class="lab-equipment flask" style="bottom:50px;right:100px"></div>
+    <div id="platform"></div>
+    <div id="high-platform"></div>
+    <div id="water"></div>
+    <div id="carbonate-pool"></div>
+    <div id="naoh-pool"></div>
+    <!-- 白烟容器（盐酸挥发） -->
+    <div class="smoke-container" id="smokeContainer"></div>
+    <!-- 气泡容器（反应时产生） -->
+    <div class="bubble-container" id="bubbleContainer"></div>
+    <div id="label-carbonate" class="floating-label" style="left:550px; bottom:20px; background: rgba(255, 255, 255, 0.5); color: #333; text-shadow: none;">过饱和碳酸溶液</div>
+    <div id="label-hcl" class="floating-label" style="left:875px; bottom:20px; background: rgba(255, 255, 255, 0.5); color: #333; text-shadow: none;">稀盐酸池</div>
+    <div id="label-naoh" class="floating-label" style="left:1483px; bottom:170px; background: rgba(255, 255, 255, 0.5); color: #333; text-shadow: none;">氢氧化钠溶液</div>
+    <div id="endpoint"></div>
+  </div>
+
+  <div id="victory-modal">
+    <div class="modal-content">
+      <h2 id="victory-title">恭喜成功逃离第一关！</h2>
+      <div class="modal-buttons">
+        <button class="btn-next" onclick="goToLevel2()">进入第二关</button>
+        <button class="btn-back" onclick="goToSelect()">返回选关</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="failure-modal">
+    <div class="modal-content">
+      <h2 style="margin-bottom: 20px; color: #e74c3c;">逃离失败！</h2>
+      <div class="modal-buttons">
+        <button class="btn-retry" onclick="retryLevel()">再次尝试</button>
+        <button class="btn-back" onclick="goToSelect()">返回选关</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ========== 第一关专用变量 ==========
+    const ball = document.getElementById('ball');
+    const container = document.getElementById('game-container');
+    const modal = document.getElementById('victory-modal');
+    const failModal = document.getElementById('failure-modal');
+    const ui = { 
+      caco3: document.getElementById('ui-caco3'), 
+      h2o: document.getElementById('ui-h2o'), 
+      co2: document.getElementById('ui-co2'),
+      cu: document.getElementById('ui-cu')
+    };
+    
+    const size = 30;
+    const gap = [800, 950]; // HCl盐酸池位置（右移200px）
+    const carbonatePool = { left: 400, right: 700 }; // 过饱和碳酸溶液池位置（长度增加到300px）
+    const naohPool = { left: 1433, right: 1533 }; // 氢氧化钠池位置（高平台上，离终点更远）
+    
+    let x = 50, y = 750 - size - 40, vx = 0, vy = 0, keys = {};
+    let state = 'h2o', isFinished = false;
+
+    // 第一关速度倍数：减半
+    const levelSpeedMultiplier = 0.5;
+
+    // 反应时间计数器
+    let reactionTime = 0;
+    let co2Unlocked = false;
+    let isReacting = false;
+
+    // 过饱和碳酸溶液池相关变量
+    let carbonateTimer = 0;
+    let ballScale = 1;
+    const minBallScale = 1/3;
+    const carbonateCaCO3FailTime = 300; // 5秒 = 60帧/秒 * 5秒
+    const carbonateH2OFailTime = 60; // 1秒 = 60帧/秒 * 1秒
+    
+    // 氢氧化钠池相关变量
+    let naohTimer = 0;
+    const naohFailTime = 180; // 3秒 = 60帧/秒 * 3秒
+    const minNaOHScale = 1/3; // CO₂状态最小缩小到原来的1/3
+
+    // 白烟和气泡容器
+    const smokeContainer = document.getElementById('smokeContainer');
+    const bubbleContainer = document.getElementById('bubbleContainer');
+
+    // ========== 初始化白烟效果 ==========
+    function initSmoke() {
+      for (let i = 0; i < 5; i++) {
+        const smoke = document.createElement('div');
+        smoke.className = 'smoke';
+        smoke.style.left = (Math.random() * 130 + 10) + 'px';
+        smoke.style.animationDelay = (Math.random() * 4) + 's';
+        smokeContainer.appendChild(smoke);
+      }
+    }
+    initSmoke();
+
+    // ========== 生成气泡 ==========
+    function createBubble() {
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.style.left = (Math.random() * 140 + 5) + 'px';
+      bubble.style.animationDuration = (1 + Math.random() * 0.5) + 's';
+      bubbleContainer.appendChild(bubble);
+      
+      // 动画结束后移除
+      setTimeout(() => bubble.remove(), 1500);
+    }
+
+    // ========== 显示CO₂状态提示 ==========
+    function showCO2Hint() {
+      const hint = document.createElement('div');
+      hint.id = 'co2-hint';
+      hint.textContent = '按数字键 4 切换到 CO₂ 状态！';
+      document.body.appendChild(hint);
+      
+      // 3秒后自动移除
+      setTimeout(() => hint.remove(), 3000);
+    }
+
+    // ========== 键盘事件 ==========
+    window.onkeydown = e => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.key === '1') switchState('caco3');
+      if (e.key === '2') switchState('h2o');
+      if (e.key === '3') switchState('cu');
+      if (e.key === '4' && co2Unlocked) switchState('co2');
+    };
+    window.onkeyup = e => keys[e.key.toLowerCase()] = false;
+
+    // ========== 游戏函数 ==========
+    function failGame() {
+      if (isFinished) return;
+      isFinished = true;
+      failModal.style.display = 'flex';
+    }
+
+    function retryLevel() {
+      isFinished = false;
+      failModal.style.display = 'none';
+      modal.style.display = 'none';
+      resetLevelState();
+      move();
+    }
+
+    function resetLevelState() {
+      x = 50;
+      y = 750 - size - 40;
+      vx = 0; vy = 0;
+      reactionTime = 0;
+      co2Unlocked = false;
+      isReacting = false;
+      carbonateTimer = 0;
+      naohTimer = 0;
+      ballScale = 1;
+      bubbleContainer.classList.remove('active');
+      ui.co2.classList.remove('unlocked');
+      state = 'caco3'; // 先重置状态，绕过switchState的CO2限制
+      switchState('h2o');
+      ball.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      window.scrollTo(0, y - innerHeight/2);
+    }
+
+    function goToLevel2() {
+      window.location.href = 'level2.html';
+    }
+
+    function goToSelect() {
+      window.location.href = 'escape-lab.html';
+    }
+
+    function switchState(s) {
+      if (state === 'co2' && s !== 'co2') return; // CO2是最终状态
+
+      // 切换到CO₂状态时恢复小球大小
+      if (s === 'co2') {
+        ballScale = 1;
+      }
+
+      state = s;
+      Object.values(ui).forEach(el => el.classList.remove('active'));
+      ui[s].classList.add('active');
+      const colors = {
+        caco3: ['#8d8d8d', '#444'],
+        h2o: ['#3498db', '#2980b9'],
+        co2: ['#ffffff', '#e0e0e0'],
+        cu: ['#c74b4b', '#a83232']
+      };
+      ball.style.setProperty('--ball-color1', colors[s][0]);
+      ball.style.setProperty('--ball-color2', colors[s][1]);
+    }
+
+    function move() {
+      if (isFinished) return;
+      
+      const maxY = 750 - size - 40;
+      const inGap = x + size > gap[0] && x < gap[1];
+      const inHighArea = x + size > 1333;
+      const inHCl = y > maxY && inGap;
+      
+      // 过饱和碳酸溶液池检测（只检测水平位置，不检测垂直位置，以便小球可以掉入）
+      const inCarbonatePoolArea = x + size > carbonatePool.left && x < carbonatePool.right;
+
+      // CaCO₃在盐酸池中反应逻辑
+      if (state === 'caco3' && inHCl) {
+        isReacting = true;
+        bubbleContainer.classList.add('active');
+        
+        // 每0.2秒生成一个气泡
+        if (reactionTime % 12 === 0) {
+          createBubble();
+        }
+        
+        reactionTime++;
+        
+        // CaCO₃在盐酸池中反应时慢慢变小（基于当前大小，7秒内缩小到当前的1/2）
+        const reactionShrinkRate = (1 - 0.5) / 420; // 7秒 = 420帧
+        const targetScale = Math.max(0.5, 1 - reactionTime * reactionShrinkRate);
+        ballScale = Math.min(ballScale, targetScale); // 取较小值，保持之前缩小的效果
+        
+        // 反应6秒后解锁CO₂状态
+        if (reactionTime >= 360 && !co2Unlocked) { // 60帧/秒 * 6秒 = 360帧
+          co2Unlocked = true;
+          ui.co2.classList.add('unlocked');
+          showCO2Hint();
+        }
+        
+        // 反应完成后自动切换到CO₂状态
+        if (reactionTime >= 420) { // 7秒后自动切换
+          ballScale = 1; // 切换到CO₂状态后恢复大小
+          switchState('co2');
+          isReacting = false;
+          bubbleContainer.classList.remove('active');
+        }
+      } else if (state === 'caco3') {
+        // 不在盐酸池中时，停止反应计时
+        if (reactionTime > 0 && reactionTime < 360) {
+          reactionTime = Math.max(0, reactionTime - 2); // 缓慢减少
+        }
+        if (!inHCl && reactionTime === 0) {
+          isReacting = false;
+          bubbleContainer.classList.remove('active');
+        }
+      }
+
+      // 确定当前地面高度
+      const currentHighPlatformY = 750 - size - 150;
+      
+      let floorY = maxY;
+      if (inGap) floorY = 750 - size;
+      else if (inCarbonatePoolArea) floorY = 750 - size;
+      else if (inHighArea) floorY = currentHighPlatformY;
+
+      const onGround = y >= floorY - 1;
+      
+      // 过饱和碳酸溶液池检测（用于碰撞和失败判定）
+      const inCarbonatePool = y > maxY && inCarbonatePoolArea;
+
+      // 失败条件
+      if (inHCl && state === 'h2o') { failGame(); return; }
+      
+      // 过饱和碳酸溶液池处理（累计时长，只在溶液中才增加）
+      if (state === 'caco3' && inCarbonatePool) {
+        // CaCO₃状态在溶液中：累计缩小，5秒后失败
+        carbonateTimer++;
+        
+        // 计算小球缩小比例（5秒内从1缩小到1/3）
+        const shrinkRate = (1 - minBallScale) / carbonateCaCO3FailTime;
+        ballScale = Math.max(minBallScale, 1 - carbonateTimer * shrinkRate);
+        
+        // 5秒后失败
+        if (carbonateTimer >= carbonateCaCO3FailTime) {
+          failGame();
+          return;
+        }
+      } else if (state === 'h2o' && inCarbonatePool) {
+        // H₂O状态在溶液中：累计缩小，1秒后失败
+        carbonateTimer++;
+        
+        // 水缩小比例（1秒内从1缩小到消失）
+        const h2oShrinkRate = 1 / carbonateH2OFailTime;
+        ballScale = Math.max(0, 1 - carbonateTimer * h2oShrinkRate);
+        
+        if (carbonateTimer >= carbonateH2OFailTime) {
+          failGame();
+          return;
+        }
+      }
+      // 注意：离开溶液池后不重置 carbonateTimer 和 ballScale，大小保持当前值
+      
+      // 氢氧化钠池检测（高平台上，终点前）
+      const inNaOHPoolArea = x + size > naohPool.left && x < naohPool.right;
+      const inNaOHPool = inHighArea && inNaOHPoolArea && y >= currentHighPlatformY - 30;
+      
+      // 氢氧化钠池处理（CO₂状态进入会慢慢变小，3秒后失败）
+      if (state === 'co2' && inNaOHPool) {
+        // CO₂状态在氢氧化钠溶液中：累计缩小，最小缩小到1/3
+        naohTimer++;
+        
+        // 计算小球缩小比例（3秒内从当前大小缩小到1/3）
+        const shrinkRange = ballScale - minNaOHScale;
+        const naohShrinkRate = shrinkRange / naohFailTime;
+        ballScale = Math.max(minNaOHScale, ballScale - naohTimer * naohShrinkRate);
+        
+        // 3秒后失败
+        if (naohTimer >= naohFailTime) {
+          failGame();
+          return;
+        }
+      }
+      // 注意：离开氢氧化钠池后不重置 naohTimer，大小保持当前值
+      
+      // 加速度系统
+      const accelerations = {
+        caco3: 0.3 * levelSpeedMultiplier,
+        h2o: 0.2 * levelSpeedMultiplier,
+        co2: 0.5 * levelSpeedMultiplier,
+        cu: 0.1 * levelSpeedMultiplier
+      };
+      const currentAccel = accelerations[state] || 0.3;
+      
+      // 最大速度限制
+      const maxSpeeds = {
+        caco3: 6 * levelSpeedMultiplier,
+        h2o: 4 * levelSpeedMultiplier,
+        co2: 10 * levelSpeedMultiplier,
+        cu: 2 * levelSpeedMultiplier
+      };
+      const maxVx = maxSpeeds[state] || 6;
+      
+      // 跳跃力度（3/2倍增强）
+      const jumpPower = state === 'co2' ? -22.5 * levelSpeedMultiplier : -13.5 * levelSpeedMultiplier;
+      const canJump = !(state === 'h2o' && inHCl);
+      
+      // 凹陷区域检测
+      const inPit = inGap || inCarbonatePool;
+      
+      // 按键控制
+      if(keys.a || keys.arrowleft) vx -= currentAccel;
+      if(keys.d || keys.arrowright) vx += currentAccel;
+      
+      // 跳跃
+      if(onGround && (keys.w || keys.arrowup || keys.space) && canJump) {
+        vy = inPit ? jumpPower * 1.3 : jumpPower;
+      }
+      
+      // 摩擦力
+      const friction = onGround ? 0.92 : 0.99;
+      vx = Math.max(-maxVx, Math.min(maxVx, vx * friction));
+      
+      // 重力
+      const gravity = inHCl ? 0.2 : 0.4;
+      vy += gravity;
+      
+      // 水平碰撞
+      let nextX = x + vx;
+
+      // HCl坑壁碰撞
+      if(y > maxY && state !== 'co2') { 
+        if(nextX < gap[0] && x >= gap[0]) { nextX = gap[0]; vx = 0; }
+        else if(nextX + size > gap[1] && x + size <= gap[1]) { nextX = gap[1] - size; vx = 0; }
+      }
+      
+      // 高平台壁碰撞
+      if (y > currentHighPlatformY && nextX + size > 1333 && x + size <= 1333) {
+        nextX = 1333 - size;
+        vx = 0;
+      }
+
+      x = Math.max(0, Math.min(2000 - size, nextX));
+      y = Math.min(floorY, y + vy);
+      if(y === floorY) vy = 0;
+
+      // 胜利检测：到达高平台终点
+      const winX = 1950;
+      if (x + size >= winX && inHighArea && onGround) {
+        isFinished = true;
+        modal.style.display = 'flex';
+      }
+
+      // 形变效果
+      const speed = Math.sqrt(vx * vx + vy * vy);
+      const maxSpeed = 10;
+      const stretch = Math.min(speed / maxSpeed, 1);
+      const angle = Math.atan2(vy, vx);
+      const widthScale = (1 + stretch * 0.5) * ballScale;
+      const heightScale = (1 - stretch * 0.3) * ballScale;
+      
+      ball.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${angle}rad) scaleX(${widthScale}) scaleY(${heightScale})`;
+      
+      // 视野跟随
+      window.scrollTo(x - innerWidth/2, y - innerHeight/2);
+      requestAnimationFrame(move);
+    }
+
+    // ========== 背景音乐控制 ==========
+    const bgm = document.getElementById('bgm');
+    const musicToggle = document.getElementById('music-toggle');
+    let musicPlaying = true;
+    
+    // 尝试自动播放音乐
+    const playBGM = () => {
+      bgm.play().catch(() => {
+        // 如果自动播放失败，等待用户交互
+        const startMusic = () => {
+          bgm.play();
+          document.removeEventListener('click', startMusic);
+          document.removeEventListener('keydown', startMusic);
+        };
+        document.addEventListener('click', startMusic);
+        document.addEventListener('keydown', startMusic);
+      });
+    };
+    
+    // 音乐开关按钮
+    musicToggle.onclick = () => {
+      if (musicPlaying) {
+        bgm.pause();
+        musicToggle.textContent = '🔇 音乐';
+        musicToggle.style.background = 'rgba(255,255,255,0.1)';
+      } else {
+        bgm.play();
+        musicToggle.textContent = '🔊 音乐';
+        musicToggle.style.background = 'rgba(255,255,255,0.2)';
+      }
+      musicPlaying = !musicPlaying;
+    };
+    
+    // 启动时尝试播放音乐
+    playBGM();
+
+    // ========== 启动游戏 ==========
+    switchState('caco3');
+    move();
+  </script>
+</body>
+</html>

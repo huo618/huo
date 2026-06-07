@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>逃离实验室 - Escape Lab</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    /* ==================== 开始游戏界面 ==================== */
+    .screen-start {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0c0c1e 0%, #1a1a3e 50%, #0c0c1e 100%);
+      position: relative;
+    }
+
+    /* 粒子背景动画 */
+    .particles {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: rgba(100, 200, 255, 0.6);
+      border-radius: 50%;
+      animation: float-particle 15s infinite linear;
+    }
+
+    @keyframes float-particle {
+      0% {
+        transform: translateY(100vh) rotate(0deg);
+        opacity: 0;
+      }
+      10% {
+        opacity: 1;
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-100vh) rotate(720deg);
+        opacity: 0;
+      }
+    }
+
+    /* 装饰性脉冲圆环 */
+    .decorative-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 2px solid rgba(100, 200, 255, 0.1);
+      animation: pulse-ring 4s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .ring-1 {
+      width: 300px;
+      height: 300px;
+      animation-delay: 0s;
+    }
+
+    .ring-2 {
+      width: 500px;
+      height: 500px;
+      animation-delay: 1s;
+    }
+
+    .ring-3 {
+      width: 700px;
+      height: 700px;
+      animation-delay: 2s;
+    }
+
+    @keyframes pulse-ring {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.3;
+      }
+      50% {
+        transform: scale(1.1);
+        opacity: 0.1;
+      }
+    }
+
+    /* 游戏标题 */
+    .game-title {
+      text-align: center;
+      z-index: 10;
+      margin-bottom: 50px;
+    }
+
+    .game-title h1 {
+      font-size: 4rem;
+      font-weight: bold;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: none;
+      filter: drop-shadow(0 0 30px rgba(102, 126, 234, 0.5));
+      margin-bottom: 10px;
+    }
+
+    .game-title .subtitle {
+      font-size: 1.5rem;
+      color: rgba(255, 255, 255, 0.6);
+      letter-spacing: 3px;
+    }
+
+    /* 开始按钮 */
+    .btn-start {
+      padding: 18px 60px;
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #fff;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      position: relative;
+      z-index: 10;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-start:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 15px 40px rgba(102, 126, 234, 0.6);
+    }
+
+    .btn-start:active {
+      transform: translateY(-2px);
+    }
+
+    /* ==================== 选关界面 ==================== */
+    .screen-level-select {
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #e8f4f8 0%, #cde5ed 50%, #b8d8e8 100%);
+      position: relative;
+    }
+
+    /* 实验室背景装饰 */
+    .lab-background {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* 顶部标题栏 */
+    .level-select-header {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(10px);
+      padding: 20px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      position: relative;
+      z-index: 10;
+    }
+
+    .level-select-header h2 {
+      text-align: center;
+      color: #2c3e50;
+      font-size: 1.8rem;
+      margin-bottom: 15px;
+    }
+
+    /* 进度条 */
+    .progress-container {
+      max-width: 500px;
+      margin: 0 auto;
+    }
+
+    .progress-text {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    .progress-bar {
+      height: 10px;
+      background: #e0e0e0;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      border-radius: 5px;
+      transition: width 0.5s ease;
+    }
+
+    /* 控制按钮组 */
+    .control-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .control-btn {
+      padding: 10px 20px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: #fff;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      border-radius: 25px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+    }
+
+    .control-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+    }
+
+    .control-btn.secondary {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+
+    .control-btn.tertiary {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+
+    /* 关卡网格 */
+    .level-grid-container {
+      flex: 1;
+      padding: 30px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 768px) {
+      .level-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      
+      .game-title h1 {
+        font-size: 2.5rem;
+      }
+      
+      .control-buttons {
+        gap: 10px;
+      }
+      
+      .control-btn {
+        padding: 8px 16px;
+        font-size: 0.85rem;
+      }
+    }
+
+    /* 关卡卡片 */
+    .level-card {
+      aspect-ratio: 1;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.7) 100%);
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .level-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      padding: 3px;
+      background: linear-gradient(135deg, #ddd 0%, #bbb 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+    }
+
+    .level-card.unlocked::before {
+      background: linear-gradient(135deg, #ffd700 0%, #ffb347 100%);
+      box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+    }
+
+    .level-card.unlocked:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 15px 40px rgba(255, 215, 0, 0.4);
+    }
+
+    .level-card.locked {
+      cursor: not-allowed;
+      filter: grayscale(50%);
+      opacity: 0.7;
+    }
+
+    .level-card.locked::before {
+      background: linear-gradient(135deg, #999 0%, #666 100%);
+    }
+
+    .level-icon {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+    }
+
+    .level-number {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: #2c3e50;
+    }
+
+    .level-status {
+      font-size: 0.85rem;
+      color: #666;
+      margin-top: 5px;
+    }
+
+    .level-card.unlocked .level-status {
+      color: #667eea;
+    }
+
+    /* ==================== 化学知识模态窗口 ==================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+      opacity: 1;
+    }
+
+    .modal-content {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding: 40px;
+      border-radius: 25px;
+      max-width: 600px;
+      width: 90%;
+      color: #fff;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      transform: scale(0.8);
+      transition: transform 0.3s ease;
+    }
+
+    .modal-overlay.show .modal-content {
+      transform: scale(1);
+    }
+
+    .modal-title {
+      font-size: 1.8rem;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-equation {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 20px;
+      border-radius: 15px;
+      font-size: 1.3rem;
+      text-align: center;
+      margin-bottom: 20px;
+      font-family: 'Times New Roman', serif;
+    }
+
+    .modal-knowledge, .modal-description {
+      margin-bottom: 15px;
+      line-height: 1.8;
+      font-size: 1rem;
+    }
+
+    .modal-close-btn {
+      width: 100%;
+      padding: 15px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #667eea;
+      background: #fff;
+      border: none;
+      border-radius: 15px;
+      cursor: pointer;
+      margin-top: 20px;
+      transition: all 0.3s ease;
+    }
+
+    .modal-close-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 5px 20px rgba(255, 255, 255, 0.3);
+    }
+
+    /* ==================== Toast 提示 ==================== */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      padding: 15px 30px;
+      border-radius: 50px;
+      font-size: 1rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      z-index: 2000;
+      transition: transform 0.3s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==================== 视频播放界面 ==================== */
+    .screen-video {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .screen-video.active {
+      display: flex;
+    }
+
+    .video-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .video-container video {
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .btn-skip {
+      position: absolute;
+      bottom: 30px;
+      right: 30px;
+      padding: 12px 30px;
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-radius: 30px;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      z-index: 10001;
+    }
+
+    .btn-skip:hover {
+      background: rgba(255, 255, 255, 0.4);
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body>
+  <!-- ==================== 视频播放界面 ==================== -->
+  <div class="screen-video active" id="screenVideo">
+    <div class="video-container">
+      <video id="introVideo" src="yiyue/sp.mp4"></video>
+      <button class="btn-skip" id="btnSkip">跳过 ▶</button>
+    </div>
+  </div>
+
+  <!-- ==================== 开始游戏界面 ==================== -->
+  <div class="screen-start" id="screenStart">
+    <!-- 粒子背景 -->
+    <div class="particles" id="particles"></div>
+    
+    <!-- 装饰性脉冲圆环 -->
+    <div class="decorative-ring ring-1"></div>
+    <div class="decorative-ring ring-2"></div>
+    <div class="decorative-ring ring-3"></div>
+    
+    <!-- 游戏标题 -->
+    <div class="game-title">
+      <h1>逃离实验室</h1>
+      <p class="subtitle">ESCAPE LAB</p>
+    </div>
+    
+    <!-- 开始按钮 -->
+    <button class="btn-start" id="btnStart">开始游戏</button>
+  </div>
+
+  <!-- ==================== 选关界面 ==================== -->
+  <div class="screen-level-select" id="screenLevelSelect">
+    <!-- 实验室背景装饰 -->
+    <svg class="lab-background" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">
+      <!-- 天花板管线 -->
+      <path d="M0,20 H200 L220,50 H400 L420,20 H600 L620,50 H800" stroke="#1a5a7a" stroke-width="2" fill="none"/>
+      
+      <!-- 墙壁框架 -->
+      <rect x="10" y="10" width="780" height="580" fill="none" stroke="#c5d8e0" stroke-width="4" rx="5"/>
+      <line x1="10" y1="100" x2="790" y2="100" stroke="#c5d8e0" stroke-width="2"/>
+      
+      <!-- 实验台 -->
+      <rect x="50" y="400" width="200" height="180" fill="#8B4513" rx="5"/>
+      <rect x="55" y="405" width="190" height="170" fill="#A0522D"/>
+      <rect x="50" y="395" width="200" height="10" fill="#654321"/>
+      
+      <!-- 椅子 -->
+      <rect x="100" y="480" width="60" height="10" fill="#4a4a4a" rx="3"/>
+      <rect x="115" y="490" width="30" height="50" fill="#3a3a3a"/>
+      <rect x="105" y="540" width="10" height="20" fill="#2a2a2a"/>
+      <rect x="145" y="540" width="10" height="20" fill="#2a2a2a"/>
+      
+      <!-- 烧瓶 -->
+      <path d="M80,380 L80,360 L100,340 L120,340 L140,360 L140,380 Z" fill="rgba(200,230,255,0.5)" stroke="#87CEEB" stroke-width="2"/>
+      <ellipse cx="110" cy="370" rx="20" ry="8" fill="rgba(100,200,100,0.6)"/>
+      
+      <!-- 试管架 -->
+      <rect x="170" y="360" width="60" height="35" fill="#708090" rx="3"/>
+      <line x1="180" y1="360" x2="180" y2="395" stroke="#5F6F7F" stroke-width="3"/>
+      <line x1="195" y1="360" x2="195" y2="395" stroke="#5F6F7F" stroke-width="3"/>
+      <line x1="210" y1="360" x2="210" y2="395" stroke="#5F6F7F" stroke-width="3"/>
+      <line x1="220" y1="360" x2="220" y2="395" stroke="#5F6F7F" stroke-width="3"/>
+      
+      <!-- 监控屏幕 -->
+      <rect x="600" y="120" width="120" height="80" fill="#333" rx="5"/>
+      <rect x="605" y="125" width="110" height="70" fill="#001a00"/>
+      <text x="610" y="155" fill="#00ff00" font-size="8">pH: 7.2</text>
+      <text x="610" y="170" fill="#00ff00" font-size="8">T: 25°C</text>
+      <rect x="655" y="200" width="30" height="10" fill="#444"/>
+      
+      <!-- 通风管 -->
+      <rect x="300" y="30" width="200" height="40" fill="#ddd" rx="5"/>
+      <line x1="320" y1="40" x2="320" y2="60" stroke="#bbb" stroke-width="2"/>
+      <line x1="360" y1="40" x2="360" y2="60" stroke="#bbb" stroke-width="2"/>
+      <line x1="400" y1="40" x2="400" y2="60" stroke="#bbb" stroke-width="2"/>
+      <line x1="440" y1="40" x2="440" y2="60" stroke="#bbb" stroke-width="2"/>
+      <line x1="480" y1="40" x2="480" y2="60" stroke="#bbb" stroke-width="2"/>
+      
+      <!-- 地板瓷砖 -->
+      <line x1="0" y1="550" x2="800" y2="550" stroke="#c5d8e0" stroke-width="2"/>
+      <line x1="0" y1="500" x2="800" y2="500" stroke="#c5d8e0" stroke-width="1"/>
+      <line x1="100" y1="550" x2="100" y2="600" stroke="#c5d8e0" stroke-width="1"/>
+      <line x1="200" y1="550" x2="200" y2="600" stroke="#c5d8e0" stroke-width="1"/>
+      <line x1="300" y1="550" x2="300" y2="600" stroke="#c5d8e0" stroke-width="1"/>
+      <line x1="400" y1="550" x2="400" y2="600" stroke="#c5d8e0" stroke-width="1"/>
+      <line x1="500" y1="550" x2="500" y2="600" stroke="#c5d8e0" stroke-width="1"/>
+      <line x1="600" y1="550" x2="600" y2="600" stroke="#c5d8e0" stroke-width="1"/>
+      <line x1="700" y1="550" x2="700" y2="600" stroke="#c5d8e0" stroke-width="1"/>
+    </svg>
+
+    <!-- 顶部标题栏 -->
+    <div class="level-select-header">
+      <h2>🔬 逃离实验室 - 选关</h2>
+      
+      <!-- 进度条 -->
+      <div class="progress-container">
+        <div class="progress-text">
+          <span>已解锁</span>
+          <span><span id="unlockedCount">3</span> / <span id="totalCount">12</span></span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill" style="width: 25%"></div>
+        </div>
+      </div>
+      
+      <!-- 控制按钮 -->
+      <div class="control-buttons">
+        <button class="control-btn" id="btnSimulate">模拟通关+1</button>
+        <button class="control-btn secondary" id="btnReset">重置进度</button>
+        <button class="control-btn tertiary" id="btnUnlockAll">全部解锁(调试)</button>
+        <button class="control-btn" id="btnBack">返回首页</button>
+      </div>
+    </div>
+
+    <!-- 关卡网格 -->
+    <div class="level-grid-container">
+      <div class="level-grid" id="levelGrid">
+        <!-- 动态生成 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 化学知识模态窗口 ==================== -->
+  <div class="modal-overlay" id="chemModal">
+    <div class="modal-content">
+      <h3 class="modal-title">
+        <span>⚗️</span>
+        <span id="modalTitle">化学知识</span>
+      </h3>
+      <div id="modalContent">
+        <!-- 动态内容 -->
+      </div>
+      <button class="modal-close-btn" id="btnCloseModal">关闭并开始游戏</button>
+    </div>
+  </div>
+
+  <!-- ==================== Toast 提示 ==================== -->
+  <div class="toast" id="toast">提示消息</div>
+
+  <script>
+    // ========== 视频播放控制 ==========
+    const screenVideo = document.getElementById('screenVideo');
+    const introVideo = document.getElementById('introVideo');
+    const btnSkip = document.getElementById('btnSkip');
+    const screenStart = document.getElementById('screenStart');
+
+    // 视频播放完毕或跳过后进入开始界面
+    const enterStartScreen = () => {
+      screenVideo.classList.remove('active');
+      introVideo.pause();
+      introVideo.currentTime = 0;
+    };
+
+    // 监听视频播放完毕
+    introVideo.addEventListener('ended', enterStartScreen);
+
+    // 跳过按钮点击
+    btnSkip.addEventListener('click', enterStartScreen);
+
+    // 尝试自动播放视频
+    introVideo.play().catch(() => {
+      // 如果自动播放失败，等待用户交互
+    });
+
+    // ========== 配置常量 ==========
+    const TOTAL_LEVELS = 12;
+    const INITIAL_UNLOCKED = 3;
+    
+    // ========== 状态管理 ==========
+    let unlockedLevels = new Set();
+    let currentLevel = 1;
+
+    // ========== 关卡化学知识数据 ==========
+    const levelChemistry = {
+      1: {
+        title: '第一关 - 碳酸钙与盐酸反应',
+        equation: 'CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑',
+        knowledge: '过饱和碳酸溶液不溶解二氧化碳；生成的二氧化碳气泡可提供推力。',
+        description: '天粹附着在碳酸钙(CaCO₃)上，当接触到盐酸(HCl)时发生反应，产生二氧化碳(CO₂)气泡。这些气泡为天粹提供向上的推力，帮助它逃离容器。'
+      },
+      2: {
+        title: '第二关 - 可能用到的知识点',
+        equation: '2Na + 2H₂O → 2NaOH + H₂↑',
+        knowledge: '氢氧化钠和铝反应；铝和稀硫酸的反应；铝和氯化铜溶液的置换反应；钠和水的反应。',
+        description: '1. 氢氧化钠和铝反应：2Al + 2NaOH + 2H₂O → 2NaAlO₂ + 3H₂↑\n2. 铝和稀硫酸的反应：2Al + 3H₂SO₄ → Al₂(SO₄)₃ + 3H₂↑\n3. 铝和氯化铜溶液的置换反应：2Al + 3CuCl₂ → 2AlCl₃ + 3Cu\n4. 钠和水的反应：2Na + 2H₂O → 2NaOH + H₂↑'
+      },
+      // 第三关及以后暂无具体内容
+    };
+
+    // ========== 初始化 ==========
+    function init() {
+      // 初始化解锁状态
+      for (let i = 1; i <= INITIAL_UNLOCKED; i++) {
+        unlockedLevels.add(i);
+      }
+
+      // 创建粒子背景
+      createParticles();
+
+      // 绑定事件
+      document.getElementById('btnStart').addEventListener('click', showLevelSelect);
+      document.getElementById('btnSimulate').addEventListener('click', simulateWin);
+      document.getElementById('btnReset').addEventListener('click', resetProgress);
+      document.getElementById('btnUnlockAll').addEventListener('click', unlockAll);
+      document.getElementById('btnBack').addEventListener('click', showStartScreen);
+      document.getElementById('btnCloseModal').addEventListener('click', closeChemModal);
+
+      console.log('[游戏初始化] 初始解锁关卡:', Array.from(unlockedLevels));
+    }
+
+    // ========== 创建粒子背景 ==========
+    function createParticles() {
+      const container = document.getElementById('particles');
+      const particleCount = 30;
+
+      for (let i = 0; i < particleCount; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = Math.random() * 100 + '%';
+        particle.style.animationDelay = Math.random() * 15 + 's';
+        particle.style.animationDuration = (10 + Math.random() * 10) + 's';
+        container.appendChild(particle);
+      }
+    }
+
+    // ========== 界面切换 ==========
+    function showStartScreen() {
+      document.getElementById('screenStart').style.display = 'flex';
+      document.getElementById('screenLevelSelect').style.display = 'none';
+    }
+
+    function showLevelSelect() {
+      document.getElementById('screenStart').style.display = 'none';
+      document.getElementById('screenLevelSelect').style.display = 'flex';
+      
+      updateProgress();
+      renderLevels();
+    }
+
+    // ========== 关卡渲染 ==========
+    function renderLevels() {
+      const grid = document.getElementById('levelGrid');
+      grid.innerHTML = '';
+
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        const card = document.createElement('div');
+        card.className = 'level-card ' + (unlockedLevels.has(i) ? 'unlocked' : 'locked');
+        card.style.animationDelay = (i * 0.05) + 's';
+
+        card.innerHTML = `
+          <span class="level-icon">${unlockedLevels.has(i) ? '🔓' : '🔒'}</span>
+          <span class="level-number">${i}</span>
+          <span class="level-status">${unlockedLevels.has(i) ? '点击进入' : '未解锁'}</span>
+        `;
+
+        card.addEventListener('click', () => handleLevelClick(i));
+        grid.appendChild(card);
+      }
+    }
+
+    // ========== 关卡点击处理 ==========
+    function handleLevelClick(levelNum) {
+      if (!unlockedLevels.has(levelNum)) {
+        showToast('第 ' + levelNum + ' 关尚未解锁！');
+        return;
+      }
+
+      currentLevel = levelNum;
+      showChemModal(levelNum);
+      
+      // 控制台输出日志
+      console.log('[选关] 点击已解锁关卡:', levelNum);
+    }
+
+    // ========== 显示化学知识模态窗口 ==========
+    function showChemModal(levelNum) {
+      const data = levelChemistry[levelNum] || {
+        title: `第${levelNum}关`,
+        equation: '——',
+        knowledge: '此关卡化学知识待补充，暂未开放。',
+        description: '关卡开发中，敬请期待更多精彩的化学反应！'
+      };
+
+      const modal = document.getElementById('chemModal');
+      const title = document.getElementById('modalTitle');
+      const content = document.getElementById('modalContent');
+
+      title.textContent = data.title;
+      
+      content.innerHTML = `
+        <div class="modal-equation">${data.equation}</div>
+        <div class="modal-knowledge"><strong>💡知识点：</strong>${data.knowledge}</div>
+        <div class="modal-description">${data.description ? data.description.replace(/\\n/g, '<br>') : ''}</div>
+      `;
+      
+      modal.classList.add('show');
+      console.log('[化学知识窗口] 显示第', levelNum, '关的化学知识');
+    }
+
+    // ========== 关闭化学知识窗口并进入游戏 ==========
+    function closeChemModal() {
+      const modal = document.getElementById('chemModal');
+      modal.classList.remove('show');
+      
+      // 根据关卡编号跳转到对应的关卡文件
+      let gameUrl;
+      if (currentLevel === 1) {
+        gameUrl = 'level1.html';
+      } else if (currentLevel === 2) {
+        gameUrl = 'level2.html';
+      } else {
+        // 第三关及以后使用通用游戏文件
+        gameUrl = 'moving-ball.html?level=' + currentLevel;
+      }
+      
+      showToast(`正在进入第 ${currentLevel} 关...`);
+      console.log('[游戏开始] 进入第', currentLevel, '关');
+      
+      // 延迟跳转，让Toast显示一会儿
+      setTimeout(() => {
+        window.location.href = gameUrl;
+      }, 500);
+    }
+
+    // ========== 进度更新 ==========
+    function updateProgress() {
+      const count = unlockedLevels.size;
+      document.getElementById('unlockedCount').textContent = count;
+      document.getElementById('progressFill').style.width = (count / TOTAL_LEVELS * 100) + '%';
+    }
+
+    // ========== 模拟通关 ==========
+    function simulateWin() {
+      const maxUnlocked = Math.max(...unlockedLevels);
+      if (maxUnlocked >= TOTAL_LEVELS) {
+        showToast('已解锁所有关卡！');
+        return;
+      }
+      
+      const nextLevel = maxUnlocked + 1;
+      unlockedLevels.add(nextLevel);
+      updateProgress();
+      renderLevels();
+      showToast('已解锁第 ' + nextLevel + ' 关！');
+      console.log('[模拟通关] 解锁第', nextLevel, '关');
+    }
+
+    // ========== 重置进度 ==========
+    function resetProgress() {
+      unlockedLevels.clear();
+      for (let i = 1; i <= INITIAL_UNLOCKED; i++) {
+        unlockedLevels.add(i);
+      }
+      updateProgress();
+      renderLevels();
+      showToast('进度已重置');
+      console.log('[重置进度] 恢复为初始状态');
+    }
+
+    // ========== 全部解锁 ==========
+    function unlockAll() {
+      unlockedLevels.clear();
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        unlockedLevels.add(i);
+      }
+      updateProgress();
+      renderLevels();
+      showToast('全部关卡已解锁（调试模式）');
+      console.log('[调试] 全部关卡已解锁');
+    }
+
+    // ========== Toast 提示 ==========
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2500);
+    }
+
+    // ========== 启动 ==========
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
